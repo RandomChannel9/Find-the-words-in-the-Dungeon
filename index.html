@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Find Words in the Dungeon - Japanese Word Search</title>
+    <!-- Load Tailwind CSS for utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom Styles for Dungeon Theme */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Dark, stone-like background gradient */
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            min-height: 100vh;
+        }
+
+        /* Container Card - Brighter center piece */
+        .game-card {
+            background-color: #f7fafc; /* Light gray/off-white */
+            border: 4px solid #4a5568; /* Dark border for stone effect */
+        }
+        
+        /* Grid Cell Style (The "Tiles") */
+        .grid-cell {
+            width: 40px;
+            height: 40px;
+            border: 1px solid #718096;
+            font-size: 1.25rem;
+            transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s;
+            user-select: none;
+            cursor: pointer;
+            line-height: 40px;
+            text-align: center;
+            font-weight: 700;
+            color: #2d3748; /* Dark text */
+            background-color: #e2e8f0; /* Light stone color */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+        }
+
+        .grid-cell:hover {
+            background-color: #cbd5e0; /* Slightly darker stone hover */
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Highlighting for selected cells (in-progress selection) */
+        .grid-cell.selected {
+            background-color: #9f7aea; /* Purple/magic glow */
+            color: white;
+            border-color: #805ad5;
+            box-shadow: 0 0 12px rgba(159, 122, 234, 0.9);
+            transform: scale(1.05);
+        }
+
+        /* Highlighting for solved words (correctly found - Treasure Green) */
+        .grid-cell.solved {
+            background-color: #38a169; /* Emerald/Treasure Green */
+            color: white;
+            border-color: #2f855a;
+            animation: solved-pop 0.3s ease-out;
+            box-shadow: 0 0 15px rgba(56, 161, 105, 0.8);
+            /* Important: disable pointer events on solved cells */
+            pointer-events: none; 
+        }
+
+        /* Keyframe animation for solved state */
+        @keyframes solved-pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Responsive grid size for smaller screens */
+        @media (max-width: 640px) {
+            .grid-cell {
+                width: 30px;
+                height: 30px;
+                font-size: 1rem;
+                line-height: 30px;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+    <div class="max-w-4xl mx-auto game-card p-6 sm:p-10 rounded-xl shadow-2xl">
+        <h1 class="text-3xl sm:text-4xl font-bold text-center text-gray-800 mb-6">
+            🗝️ Find Words in the Dungeon ⚔️
+        </h1>
+        <p class="text-center text-gray-600 mb-8">Uncover the hidden Japanese words by their English clues!</p>
+
+        <!-- Input Section -->
+        <div class="bg-gray-100 p-6 rounded-lg mb-8 shadow-md">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Forge Your Word List (Vocabulary)</h2>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+                <input type="text" id="japanese" placeholder="Japanese Word (e.g., ゆうしゃ)" class="col-span-2 p-3 border-2 border-gray-400 rounded-lg focus:ring-purple-500 focus:border-purple-500">
+                <input type="text" id="english" placeholder="Meaning (e.g., hero)" class="hidden sm:block p-3 border-2 border-gray-400 rounded-lg focus:ring-purple-500 focus:border-purple-500">
+                <button class="add-btn col-span-3 sm:col-span-1 p-3 bg-indigo-700 text-white font-bold rounded-lg hover:bg-indigo-800 transition duration-150 shadow-lg" onclick="addVocab()">Add Word</button>
+            </div>
+            <div id="vocabList" class="space-y-2 mt-4 max-h-40 overflow-y-auto">
+                <!-- Vocab items will be injected here -->
+            </div>
+
+            <button class="w-full mt-6 p-4 bg-purple-600 text-white font-bold rounded-lg hover:bg-purple-700 transition duration-150 shadow-xl text-lg" onclick="generatePuzzle()">Venture into the Dungeon! (Generate Puzzle)</button>
+        </div>
+
+        <!-- Puzzle Section -->
+        <div id="puzzleContainer" class="hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">2. The Maze of Characters</h2>
+
+            <div id="puzzleGrid" class="flex justify-center mb-8" 
+                 style="display: grid; gap: 1px; width: fit-content; border: 4px solid #4a5568; border-radius: 8px;">
+                <!-- Word Search grid will be injected here -->
+            </div>
+
+            <!-- Clues/Word List -->
+            <div class="bg-purple-100 p-5 rounded-lg border border-purple-300">
+                <h3 class="text-lg font-bold text-purple-800 mb-3">Ancient Clues (English Meanings)</h3>
+                <ul id="clueList" class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-gray-700">
+                    <!-- Clues will be injected here -->
+                </ul>
+            </div>
+
+            <p id="messageBox" class="text-center mt-4 text-lg font-semibold text-gray-600"></p>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript Logic
+        let vocabWords = [];
+        let puzzleGrid = [];
+        let gridSize = 0;
+        let foundWords = 0;
+
+        // Japanese characters for filler (Hiragana)
+        const hiragana = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん";
+
+        // --- Selection State ---
+        let isDrawing = false;
+        let startCell = null;
+        let currentSelection = [];
+        // -----------------------
+
+
+        /**
+         * Adds a new Japanese word and its English translation to the vocab list.
+         */
+        function addVocab() {
+            const japaneseInput = document.getElementById('japanese');
+            const englishInput = document.getElementById('english');
+            const japanese = japaneseInput.value.trim();
+            const english = englishInput.value.trim();
+
+            if (japanese.length < 2) {
+                document.getElementById('messageBox').textContent = 'Japanese word must be at least 2 characters long.';
+                console.warn('Word length too short.');
+                return;
+            }
+            if (japanese && english) {
+                if (vocabWords.some(word => word.japanese === japanese)) {
+                    document.getElementById('messageBox').textContent = 'This Japanese word has already been added.';
+                    return;
+                }
+                vocabWords.push({ japanese, english, found: false });
+                japaneseInput.value = '';
+                englishInput.value = '';
+                updateVocabList();
+                console.log('Word added:', { japanese, english });
+            }
+        }
+
+        /**
+         * Renders the current list of vocabulary words in the input section.
+         */
+        function updateVocabList() {
+            const list = document.getElementById('vocabList');
+            if (vocabWords.length > 0) {
+                list.innerHTML = vocabWords.map((word, idx) => `
+                    <div class="flex justify-between items-center p-2 bg-white rounded-md border border-gray-300 shadow-sm">
+                        <span class="text-gray-900"><strong>${word.japanese}</strong> (${word.english})</span>
+                        <button class="p-1 bg-red-600 text-white text-xs font-semibold rounded-full hover:bg-red-700 transition duration-150" onclick="deleteVocab(${idx})">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                `).join('');
+            } else {
+                list.innerHTML = '<p class="text-center text-gray-500">Your adventurer\'s notebook is empty. Add words to begin the quest!</p>';
+            }
+        }
+
+        /**
+         * Removes a word from the vocab list by index.
+         * @param {number} idx - The index of the word to delete.
+         */
+        function deleteVocab(idx) {
+            vocabWords.splice(idx, 1);
+            updateVocabList();
+        }
+
+        /**
+         * Initializes and generates the word search puzzle grid.
+         */
+        function generatePuzzle() {
+            if (vocabWords.length < 2) {
+                document.getElementById('messageBox').textContent = 'Please add at least 2 words to create a dungeon maze.';
+                console.error('Puzzle generation failed: Not enough words.');
+                return;
+            }
+
+            // Set grid size based on the longest word + safety margin
+            const longestWordLength = Math.max(...vocabWords.map(w => w.japanese.length), 0);
+            gridSize = Math.max(10, longestWordLength + 4);
+
+            puzzleGrid = Array(gridSize).fill(null).map(() => Array(gridSize).fill(null));
+            foundWords = 0;
+
+            placeWords(vocabWords.map(w => w.japanese));
+            fillEmptyCells();
+            renderPuzzle();
+            renderClues();
+            document.getElementById('puzzleContainer').classList.remove('hidden');
+            document.getElementById('messageBox').textContent = 'The maze is set! Find the words to claim the treasure.';
+            console.log('Puzzle generated successfully. Grid size:', gridSize);
+        }
+
+        /**
+         * Attempts to place words into the grid using 8 directions.
+         * @param {string[]} words - Array of Japanese words to place.
+         */
+        function placeWords(words) {
+            // 8 possible directions
+            const directions = [
+                {dr: 0, dc: 1},   // Horizontal Right (→)
+                {dr: 1, dc: 1},   // Diagonal Down-Right (↘)
+                {dr: 1, dc: 0},   // Vertical Down (↓)
+                {dr: 1, dc: -1},  // Diagonal Down-Left (↙)
+                {dr: 0, dc: -1},  // Horizontal Left (←)
+                {dr: -1, dc: -1}, // Diagonal Up-Left (↖)
+                {dr: -1, dc: 0},  // Vertical Up (↑)
+                {dr: -1, dc: 1}   // Diagonal Up-Right (↗)
+            ];
+
+            words.sort((a, b) => b.length - a.length); // Place longest words first
+
+            for (const word of words) {
+                let placed = false;
+                let attempts = 0;
+
+                while (!placed && attempts < 50) {
+                    const dirIndex = Math.floor(Math.random() * directions.length);
+                    const { dr, dc } = directions[dirIndex];
+
+                    const startR = Math.floor(Math.random() * gridSize);
+                    const startC = Math.floor(Math.random() * gridSize);
+
+                    let canPlace = true;
+                    for (let i = 0; i < word.length; i++) {
+                        const r = startR + dr * i;
+                        const c = startC + dc * i;
+
+                        if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) {
+                            canPlace = false;
+                            break;
+                        }
+
+                        const cellData = puzzleGrid[r][c];
+                        if (cellData !== null && cellData.char !== word[i]) {
+                            canPlace = false;
+                            break;
+                        }
+                    }
+
+                    if (canPlace) {
+                        for (let i = 0; i < word.length; i++) {
+                            const r = startR + dr * i;
+                            const c = startC + dc * i;
+                            puzzleGrid[r][c] = { char: word[i], word: word };
+                        }
+                        placed = true;
+                        console.log(`Placed word: ${word} at (${startR}, ${startC}) with direction dr=${dr}, dc=${dc}`);
+                    }
+                    attempts++;
+                }
+                if (!placed) {
+                    console.warn(`Could not place word: ${word} after ${attempts} attempts.`);
+                }
+            }
+        }
+
+        /**
+         * Fills any empty cells in the grid with random Hiragana characters.
+         */
+        function fillEmptyCells() {
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    if (puzzleGrid[r][c] === null) {
+                        const randomChar = hiragana[Math.floor(Math.random() * hiragana.length)];
+                        puzzleGrid[r][c] = { char: randomChar, word: null };
+                    }
+                }
+            }
+        }
+
+        /**
+         * Renders the puzzle grid HTML elements and attaches event listeners.
+         */
+        function renderPuzzle() {
+            const gridDiv = document.getElementById('puzzleGrid');
+            gridDiv.innerHTML = '';
+            gridDiv.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    const cellData = puzzleGrid[r][c];
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.textContent = cellData.char;
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    cell.dataset.word = cellData.word || '';
+                    gridDiv.appendChild(cell);
+                }
+            }
+            
+            // Attach unified mouse/touch listeners to the grid container
+            gridDiv.addEventListener('mousedown', handleStart);
+            document.addEventListener('mouseup', handleEnd); // Mouseup needs to be on document
+            gridDiv.addEventListener('mousemove', handleMove);
+
+            gridDiv.addEventListener('touchstart', handleStart);
+            document.addEventListener('touchend', handleEnd); // Touchend needs to be on document
+            gridDiv.addEventListener('touchmove', handleMove);
+            console.log('Puzzle grid rendered and listeners attached.');
+        }
+
+        /**
+         * Renders the list of English clues.
+         */
+        function renderClues() {
+            const list = document.getElementById('clueList');
+            list.innerHTML = vocabWords.map(word => `
+                <li id="clue-${word.japanese}" class="text-sm rounded-md p-1 ${word.found ? 'line-through text-green-700 bg-green-200' : 'bg-white shadow-sm'}">
+                    ${word.english}
+                </li>
+            `).join('');
+        }
+
+        // --- Event Handlers (Unified for Mouse and Touch) ---
+
+        function getCellFromEvent(e) {
+            let target = e.target;
+            // Prevent default touch behaviors (like scrolling) during a drag
+            if (e.touches && e.touches.length > 0) {
+                e.preventDefault(); 
+                // Use the coordinates of the first touch point
+                target = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY);
+            } else if (e.buttons === 0 && e.type === 'mousemove') {
+                // If mousemove and no button is pressed, stop execution (prevent accidental highlighting)
+                return null; 
+            }
+
+            if (target && target.classList.contains('grid-cell')) {
+                return target;
+            }
+            // If the element found isn't a cell, check if its parent is the grid (to prevent selecting off-grid)
+            if (target && target.id === 'puzzleGrid') {
+                return null;
+            }
+            return null;
+        }
+
+        function handleStart(e) {
+            const cell = getCellFromEvent(e);
+            if (!cell || cell.classList.contains('solved')) return;
+
+            isDrawing = true;
+            startCell = { r: parseInt(cell.dataset.r), c: parseInt(cell.dataset.c) };
+
+            document.querySelectorAll('.grid-cell').forEach(c => c.classList.remove('selected'));
+            currentSelection = [];
+
+            cell.classList.add('selected');
+            currentSelection.push(cell);
+            console.log(`Selection started at (${startCell.r}, ${startCell.c})`);
+        }
+
+        function handleMove(e) {
+            if (!isDrawing) return;
+
+            const cell = getCellFromEvent(e);
+            if (!cell || cell.classList.contains('solved')) return;
+
+            const endCell = { r: parseInt(cell.dataset.r), c: parseInt(cell.dataset.c) };
+            
+            // Optimization: only recalculate if the end cell has changed
+            if (currentSelection.length > 0 && currentSelection[currentSelection.length - 1] === cell) return;
+
+
+            const cellsToSelect = getCellsInLine(startCell, endCell);
+
+            document.querySelectorAll('.grid-cell:not(.solved)').forEach(c => c.classList.remove('selected'));
+
+            currentSelection = [];
+            cellsToSelect.forEach(coord => {
+                const targetCell = document.querySelector(`[data-r="${coord.r}"][data-c="${coord.c}"]`);
+                if (targetCell && !targetCell.classList.contains('solved')) {
+                    targetCell.classList.add('selected');
+                    currentSelection.push(targetCell);
+                }
+            });
+        }
+
+        function handleEnd(e) {
+            if (!isDrawing) return;
+            isDrawing = false;
+
+            if (currentSelection.length < 2) {
+                currentSelection.forEach(c => c.classList.remove('selected'));
+                console.log('Selection ended: Too short or invalid.');
+                return;
+            }
+
+            checkSelection();
+            
+            // Clean up selection state
+            currentSelection = [];
+            startCell = null;
+        }
+
+        /**
+         * Calculates the cells between two points (start and end) only if they form a straight line
+         */
+        function getCellsInLine(start, end) {
+            const cells = [];
+            const dr = end.r - start.r;
+            const dc = end.c - start.c;
+
+            const isStraight = dr === 0 || dc === 0 || Math.abs(dr) === Math.abs(dc);
+
+            if (!isStraight) {
+                return [start]; // Return only start if not a straight line (8 directions)
+            }
+
+            const length = Math.max(Math.abs(dr), Math.abs(dc)) + 1;
+            // Determine step direction for row and column
+            const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
+            const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
+
+            for (let i = 0; i < length; i++) {
+                cells.push({
+                    r: start.r + stepR * i,
+                    c: start.c + stepC * i
+                });
+            }
+            return cells;
+        }
+
+        /**
+         * Checks the currently selected characters against the list of target words.
+         */
+        function checkSelection() {
+            const selectedChars = currentSelection.map(c => c.textContent).join('');
+            console.log('Checking selection:', selectedChars);
+
+            // Check if the word is in the unfound list (forward or reversed)
+            const targetWords = vocabWords.filter(w => !w.found).map(w => w.japanese);
+
+            let foundWord = targetWords.find(word => word === selectedChars);
+            let foundWordReversed = targetWords.find(word => word === selectedChars.split('').reverse().join(''));
+
+            if (foundWord || foundWordReversed) {
+                const matchedWord = foundWord || foundWordReversed;
+
+                // Check if the selected path aligns perfectly with the hidden word's path
+                let isCorrectPlacement = currentSelection.every(c => c.dataset.word === matchedWord);
+
+                if (isCorrectPlacement) {
+                    // Success!
+                    currentSelection.forEach(c => {
+                        c.classList.remove('selected');
+                        c.classList.add('solved');
+                    });
+
+                    // Update state and clue list
+                    const wordIndex = vocabWords.findIndex(w => w.japanese === matchedWord);
+                    if (wordIndex !== -1) {
+                        vocabWords[wordIndex].found = true;
+                        const clueElement = document.getElementById(`clue-${matchedWord}`);
+                        if(clueElement) {
+                            clueElement.classList.add('line-through', 'text-green-700', 'bg-green-200');
+                            clueElement.classList.remove('bg-white', 'shadow-sm');
+                        }
+                        foundWords++;
+                        console.log(`Word found: ${matchedWord}. Total found: ${foundWords}`);
+                    }
+
+                    if (foundWords === vocabWords.length) {
+                        document.getElementById('messageBox').textContent = '🎉 Dungeon Cleared! You found all the words and claimed the treasure!';
+                    } else {
+                        document.getElementById('messageBox').textContent = 'Excellent! Keep going, more secrets await.';
+                    }
+                } else {
+                    document.getElementById('messageBox').textContent = 'Not quite right. Try a different path.';
+                    currentSelection.forEach(c => c.classList.remove('selected'));
+                }
+
+            } else {
+                document.getElementById('messageBox').textContent = 'That\'s not a secret inscription!';
+                currentSelection.forEach(c => c.classList.remove('selected'));
+            }
+        }
+
+        // Initialize the vocab list display when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            updateVocabList();
+            // Automatically add some starting words for easier testing
+            vocabWords.push(
+                { japanese: 'ゆうしゃ', english: 'hero', found: false },
+                { japanese: 'まほう', english: 'magic', found: false },
+                { japanese: 'たから', english: 'treasure', found: false }
+            );
+            updateVocabList();
+            console.log('Game initialized with default words.');
+        });
+    </script>
+</body>
+</html>
