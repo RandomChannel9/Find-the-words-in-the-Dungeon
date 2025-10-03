@@ -3,61 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Japanese Word Search Puzzle (8 Directions)</title>
+    <title>Find Words in the Dungeon - Japanese Word Search</title>
     <!-- Load Tailwind CSS for utility styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Custom Styles for Japanese Vocab Word Search (from wordsearch.css) */
+        /* Custom Styles for Dungeon Theme */
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
 
         body {
             font-family: 'Inter', sans-serif;
-            /* Dark background gradient */
-            background: linear-gradient(135deg, #1f2937 0%, #4b5563 100%);
+            /* Dark, stone-like background gradient */
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
             min-height: 100vh;
         }
 
+        /* Container Card - Brighter center piece */
+        .game-card {
+            background-color: #f7fafc; /* Light gray/off-white */
+            border: 4px solid #4a5568; /* Dark border for stone effect */
+        }
+        
+        /* Grid Cell Style (The "Tiles") */
         .grid-cell {
             width: 40px;
             height: 40px;
-            border: 1px solid #e5e7eb;
+            border: 1px solid #718096;
             font-size: 1.25rem;
-            transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s; /* Added transform and box-shadow */
+            transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s;
             user-select: none;
             cursor: pointer;
             line-height: 40px;
             text-align: center;
             font-weight: 700;
-            color: #374151; /* Darker text for readability */
-            background-color: #ffffff; /* Explicit white background */
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); /* Subtle default shadow */
-            border-radius: 4px; /* Slight rounding for a modern look */
+            color: #2d3748; /* Dark text */
+            background-color: #e2e8f0; /* Light stone color */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
         }
 
         .grid-cell:hover {
-            background-color: #eef2ff; /* Light purple hover */
-            transform: scale(1.05); /* Slight pop on hover */
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+            background-color: #cbd5e0; /* Slightly darker stone hover */
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
         }
 
         /* Highlighting for selected cells (in-progress selection) */
         .grid-cell.selected {
-            background-color: #6366f1; /* Indigo-500 */
+            background-color: #9f7aea; /* Purple/magic glow */
             color: white;
-            border-color: #4f46e5;
-            box-shadow: 0 0 10px rgba(99, 102, 241, 0.7); /* Glow effect */
-            transform: scale(1.05); /* Ensure selected cells stand out */
+            border-color: #805ad5;
+            box-shadow: 0 0 12px rgba(159, 122, 234, 0.9);
+            transform: scale(1.05);
         }
 
-        /* Highlighting for solved words (correctly found) */
+        /* Highlighting for solved words (correctly found - Treasure Green) */
         .grid-cell.solved {
-            background-color: #10b981; /* Emerald-500 */
+            background-color: #38a169; /* Emerald/Treasure Green */
             color: white;
-            border-color: #059669;
-            /* Add a subtle animation/transition to confirm solve */
+            border-color: #2f855a;
             animation: solved-pop 0.3s ease-out;
-            box-shadow: 0 0 15px rgba(16, 185, 129, 0.8);
-            pointer-events: none; /* Disable interaction on solved words */
+            box-shadow: 0 0 15px rgba(56, 161, 105, 0.8);
+            pointer-events: none;
         }
 
         /* Keyframe animation for solved state */
@@ -79,38 +85,39 @@
     </style>
 </head>
 <body class="p-4 sm:p-8">
-    <div class="max-w-4xl mx-auto bg-white p-6 sm:p-10 rounded-xl shadow-2xl">
-        <h1 class="text-3xl sm:text-4xl font-bold text-center text-indigo-600 mb-6">
-            🔎 Japanese Vocab Word Search
+    <div class="max-w-4xl mx-auto game-card p-6 sm:p-10 rounded-xl shadow-2xl">
+        <h1 class="text-3xl sm:text-4xl font-bold text-center text-gray-800 mb-6">
+            🗝️ Find Words in the Dungeon ⚔️
         </h1>
+        <p class="text-center text-gray-600 mb-8">Uncover the hidden Japanese words by their English clues!</p>
 
         <!-- Input Section -->
-        <div class="bg-gray-50 p-6 rounded-lg mb-8 shadow-inner">
-            <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Add Vocabulary</h2>
+        <div class="bg-gray-100 p-6 rounded-lg mb-8 shadow-md">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Forge Your Word List (Vocabulary)</h2>
             <div class="grid grid-cols-3 gap-3 mb-4">
-                <input type="text" id="japanese" placeholder="Japanese Word (e.g., さくら)" class="col-span-2 p-3 border-2 border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
-                <input type="text" id="english" placeholder="Meaning (e.g., cherry blossom)" class="hidden sm:block p-3 border-2 border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
-                <button class="add-btn col-span-3 sm:col-span-1 p-3 bg-green-500 text-white font-bold rounded-lg hover:bg-green-600 transition duration-150 shadow-md" onclick="addVocab()">Add Word</button>
+                <input type="text" id="japanese" placeholder="Japanese Word (e.g., ゆうしゃ)" class="col-span-2 p-3 border-2 border-gray-400 rounded-lg focus:ring-purple-500 focus:border-purple-500">
+                <input type="text" id="english" placeholder="Meaning (e.g., hero)" class="hidden sm:block p-3 border-2 border-gray-400 rounded-lg focus:ring-purple-500 focus:border-purple-500">
+                <button class="add-btn col-span-3 sm:col-span-1 p-3 bg-indigo-700 text-white font-bold rounded-lg hover:bg-indigo-800 transition duration-150 shadow-lg" onclick="addVocab()">Add Word</button>
             </div>
             <div id="vocabList" class="space-y-2 mt-4 max-h-40 overflow-y-auto">
                 <!-- Vocab items will be injected here -->
             </div>
 
-            <button class="w-full mt-6 p-4 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md" onclick="generatePuzzle()">Generate Word Search</button>
+            <button class="w-full mt-6 p-4 bg-purple-600 text-white font-bold rounded-lg hover:bg-purple-700 transition duration-150 shadow-xl text-lg" onclick="generatePuzzle()">Venture into the Dungeon! (Generate Puzzle)</button>
         </div>
 
         <!-- Puzzle Section -->
         <div id="puzzleContainer" class="hidden">
-            <h2 class="text-xl font-semibold text-gray-700 mb-4">2. Find the Words</h2>
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">2. The Maze of Characters</h2>
 
             <div id="puzzleGrid" class="flex justify-center mb-8" 
-                 style="display: grid; gap: 1px; width: fit-content; border: 2px solid #6366f1; border-radius: 8px;">
+                 style="display: grid; gap: 1px; width: fit-content; border: 4px solid #4a5568; border-radius: 8px;">
                 <!-- Word Search grid will be injected here -->
             </div>
 
             <!-- Clues/Word List -->
-            <div class="bg-indigo-50 p-5 rounded-lg border border-indigo-200">
-                <h3 class="text-lg font-bold text-indigo-700 mb-3">Clues (English Meanings)</h3>
+            <div class="bg-purple-100 p-5 rounded-lg border border-purple-300">
+                <h3 class="text-lg font-bold text-purple-800 mb-3">Ancient Clues (English Meanings)</h3>
                 <ul id="clueList" class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-gray-700">
                     <!-- Clues will be injected here -->
                 </ul>
@@ -124,7 +131,7 @@
         // JavaScript Logic
         let vocabWords = [];
         let puzzleGrid = [];
-        let gridState = []; // Holds the user's current selection
+        let gridState = []; // Holds the user's current selection - unused, but kept for future expansion
         let gridSize = 0;
         let foundWords = 0;
 
@@ -163,9 +170,9 @@
             const list = document.getElementById('vocabList');
             if (vocabWords.length > 0) {
                 list.innerHTML = vocabWords.map((word, idx) => `
-                    <div class="flex justify-between items-center p-2 bg-white rounded-md border border-gray-200 shadow-sm">
+                    <div class="flex justify-between items-center p-2 bg-white rounded-md border border-gray-300 shadow-sm">
                         <span class="text-gray-900"><strong>${word.japanese}</strong> (${word.english})</span>
-                        <button class="p-1 bg-red-500 text-white text-xs font-semibold rounded-full hover:bg-red-600 transition duration-150" onclick="deleteVocab(${idx})">
+                        <button class="p-1 bg-red-600 text-white text-xs font-semibold rounded-full hover:bg-red-700 transition duration-150" onclick="deleteVocab(${idx})">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
                             </svg>
@@ -173,7 +180,7 @@
                     </div>
                 `).join('');
             } else {
-                list.innerHTML = '<p class="text-center text-gray-500">Add words to generate a puzzle!</p>';
+                list.innerHTML = '<p class="text-center text-gray-500">Your adventurer\'s notebook is empty. Add words to begin the quest!</p>';
             }
         }
 
@@ -191,7 +198,7 @@
          */
         function generatePuzzle() {
             if (vocabWords.length < 2) {
-                document.getElementById('messageBox').textContent = 'Please add at least 2 words to create a puzzle.';
+                document.getElementById('messageBox').textContent = 'Please add at least 2 words to create a dungeon maze.';
                 return;
             }
 
@@ -207,7 +214,7 @@
             renderPuzzle();
             renderClues();
             document.getElementById('puzzleContainer').classList.remove('hidden');
-            document.getElementById('messageBox').textContent = 'Find all the words!';
+            document.getElementById('messageBox').textContent = 'The maze is set! Find the words to claim the treasure.';
         }
 
         /**
@@ -309,7 +316,7 @@
                 for (let c = 0; c < gridSize; c++) {
                     const cellData = puzzleGrid[r][c];
                     const cell = document.createElement('div');
-                    cell.className = 'grid-cell bg-white text-gray-800 hover:bg-indigo-100';
+                    cell.className = 'grid-cell';
                     cell.textContent = cellData.char;
                     cell.dataset.r = r;
                     cell.dataset.c = c;
@@ -322,6 +329,7 @@
                     
                     cell.addEventListener('touchstart', (e) => {
                         e.preventDefault();
+                        // Call startSelection with touch coordinates
                         startSelection.call(cell, e.touches[0]);
                     });
                     cell.addEventListener('touchend', endSelection);
@@ -330,6 +338,7 @@
                          // Find the element at the current touch position
                          const target = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY);
                          if (target && target.classList.contains('grid-cell')) {
+                            // Call drawSelection with the touched element as context and coordinates
                             drawSelection.call(target, e.touches[0]);
                          }
                     });
@@ -345,7 +354,7 @@
         function renderClues() {
             const list = document.getElementById('clueList');
             list.innerHTML = vocabWords.map(word => `
-                <li id="clue-${word.japanese}" class="text-sm rounded-md p-1 ${word.found ? 'line-through text-green-700 bg-green-100' : ''}">
+                <li id="clue-${word.japanese}" class="text-sm rounded-md p-1 ${word.found ? 'line-through text-green-700 bg-green-200' : 'bg-white shadow-sm'}">
                     ${word.english}
                 </li>
             `).join('');
@@ -427,6 +436,7 @@
             }
 
             const length = Math.max(Math.abs(dr), Math.abs(dc)) + 1;
+            // Determine step direction for row and column
             const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
             const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
 
@@ -455,24 +465,15 @@
                 const matchedWord = foundWord || foundWordReversed;
 
                 // Perform a safety check on placement data
-                let gridWord = '';
-                currentSelection.forEach(c => {
-                    // Check the actual word data stored in the grid cell
-                    if (c.dataset.word === matchedWord) {
-                        gridWord += c.textContent;
-                    }
-                });
-                
-                // Check if the sequence of characters in the grid tagged with the matched word 
-                // equals the matched word (forward or backward)
-                const isCorrectPlacement = (gridWord === matchedWord || gridWord === matchedWord.split('').reverse().join(''));
+                // This checks if the selected path aligns perfectly with the hidden word's path
+                let isCorrectPlacement = currentSelection.every(c => c.dataset.word === matchedWord);
 
                 if (isCorrectPlacement) {
                     // Success!
                     currentSelection.forEach(c => {
                         c.classList.remove('selected');
                         c.classList.add('solved');
-                        // Remove listeners to disable further interaction on solved cells
+                        // Clone node to effectively remove old listeners and prevent double-solving
                         c.replaceWith(c.cloneNode(true));
                     });
 
@@ -480,24 +481,29 @@
                     const wordIndex = vocabWords.findIndex(w => w.japanese === matchedWord);
                     if (wordIndex !== -1) {
                         vocabWords[wordIndex].found = true;
-                        document.getElementById(`clue-${matchedWord}`).classList.add('line-through', 'text-green-700', 'bg-green-100');
+                        // Find the clue list item and apply solved styles
+                        const clueElement = document.getElementById(`clue-${matchedWord}`);
+                        if(clueElement) {
+                            clueElement.classList.add('line-through', 'text-green-700', 'bg-green-200');
+                            clueElement.classList.remove('bg-white', 'shadow-sm');
+                        }
                         foundWords++;
                     }
 
                     if (foundWords === vocabWords.length) {
-                        document.getElementById('messageBox').textContent = '🎉 Congratulations! You found all the words!';
+                        document.getElementById('messageBox').textContent = '🎉 Dungeon Cleared! You found all the words and claimed the treasure!';
                     } else {
-                        document.getElementById('messageBox').textContent = 'Excellent! Keep going!';
+                        document.getElementById('messageBox').textContent = 'Excellent! Keep going, more secrets await.';
                     }
                 } else {
-                    // Mismatch (e.g., selected part of a word or wrong direction)
+                    // Mismatch (e.g., selected part of a word or wrong direction/wrong word)
                     document.getElementById('messageBox').textContent = 'Not quite right. Try a different path.';
                     currentSelection.forEach(c => c.classList.remove('selected'));
                 }
 
             } else {
                 // Not a word in the list
-                document.getElementById('messageBox').textContent = 'That\'s not one of the words!';
+                document.getElementById('messageBox').textContent = 'That\'s not a secret inscription!';
                 currentSelection.forEach(c => c.classList.remove('selected'));
             }
 
@@ -510,3 +516,6 @@
     </script>
 </body>
 </html>
+</body>
+</html>
+
