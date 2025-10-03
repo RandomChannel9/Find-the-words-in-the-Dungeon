@@ -1,48 +1,73 @@
-
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Japanese Word Search Puzzle</title>
+    <title>Japanese Word Search Puzzle (8 Directions)</title>
+    <!-- Load Tailwind CSS for utility styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Custom Styles for Word Search */
+        /* Custom Styles for Japanese Vocab Word Search (from wordsearch.css) */
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
-        
+
         body {
             font-family: 'Inter', sans-serif;
+            /* Dark background gradient */
             background: linear-gradient(135deg, #1f2937 0%, #4b5563 100%);
             min-height: 100vh;
         }
-        
+
         .grid-cell {
             width: 40px;
             height: 40px;
             border: 1px solid #e5e7eb;
             font-size: 1.25rem;
-            transition: background-color 0.2s;
+            transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s; /* Added transform and box-shadow */
             user-select: none;
             cursor: pointer;
             line-height: 40px;
             text-align: center;
             font-weight: 700;
+            color: #374151; /* Darker text for readability */
+            background-color: #ffffff; /* Explicit white background */
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); /* Subtle default shadow */
+            border-radius: 4px; /* Slight rounding for a modern look */
         }
-        
-        /* Highlighting for selected cells */
+
+        .grid-cell:hover {
+            background-color: #eef2ff; /* Light purple hover */
+            transform: scale(1.05); /* Slight pop on hover */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Highlighting for selected cells (in-progress selection) */
         .grid-cell.selected {
             background-color: #6366f1; /* Indigo-500 */
             color: white;
-            border-color: #6366f1;
+            border-color: #4f46e5;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.7); /* Glow effect */
+            transform: scale(1.05); /* Ensure selected cells stand out */
         }
-        
-        /* Highlighting for solved words */
+
+        /* Highlighting for solved words (correctly found) */
         .grid-cell.solved {
             background-color: #10b981; /* Emerald-500 */
             color: white;
-            border-color: #10b981;
+            border-color: #059669;
+            /* Add a subtle animation/transition to confirm solve */
+            animation: solved-pop 0.3s ease-out;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.8);
+            pointer-events: none; /* Disable interaction on solved words */
         }
 
-        /* Responsive grid size */
+        /* Keyframe animation for solved state */
+        @keyframes solved-pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Responsive grid size for smaller screens */
         @media (max-width: 640px) {
             .grid-cell {
                 width: 30px;
@@ -58,27 +83,28 @@
         <h1 class="text-3xl sm:text-4xl font-bold text-center text-indigo-600 mb-6">
             🔎 Japanese Vocab Word Search
         </h1>
-        
+
         <!-- Input Section -->
         <div class="bg-gray-50 p-6 rounded-lg mb-8 shadow-inner">
             <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Add Vocabulary</h2>
             <div class="grid grid-cols-3 gap-3 mb-4">
                 <input type="text" id="japanese" placeholder="Japanese Word (e.g., さくら)" class="col-span-2 p-3 border-2 border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
                 <input type="text" id="english" placeholder="Meaning (e.g., cherry blossom)" class="hidden sm:block p-3 border-2 border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
-                <button class="add-btn col-span-3 sm:col-span-1 p-3 bg-green-500 text-white font-bold rounded-lg hover:bg-green-600 transition duration-150" onclick="addVocab()">Add Word</button>
+                <button class="add-btn col-span-3 sm:col-span-1 p-3 bg-green-500 text-white font-bold rounded-lg hover:bg-green-600 transition duration-150 shadow-md" onclick="addVocab()">Add Word</button>
             </div>
             <div id="vocabList" class="space-y-2 mt-4 max-h-40 overflow-y-auto">
                 <!-- Vocab items will be injected here -->
             </div>
-            
+
             <button class="w-full mt-6 p-4 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md" onclick="generatePuzzle()">Generate Word Search</button>
         </div>
 
         <!-- Puzzle Section -->
         <div id="puzzleContainer" class="hidden">
             <h2 class="text-xl font-semibold text-gray-700 mb-4">2. Find the Words</h2>
-            
-            <div id="puzzleGrid" class="flex justify-center mb-8">
+
+            <div id="puzzleGrid" class="flex justify-center mb-8" 
+                 style="display: grid; gap: 1px; width: fit-content; border: 2px solid #6366f1; border-radius: 8px;">
                 <!-- Word Search grid will be injected here -->
             </div>
 
@@ -89,21 +115,25 @@
                     <!-- Clues will be injected here -->
                 </ul>
             </div>
-            
+
             <p id="messageBox" class="text-center mt-4 text-lg font-semibold text-gray-600"></p>
         </div>
     </div>
 
     <script>
+        // JavaScript Logic
         let vocabWords = [];
         let puzzleGrid = [];
         let gridState = []; // Holds the user's current selection
         let gridSize = 0;
         let foundWords = 0;
-        
-        // Japanese characters for filler
+
+        // Japanese characters for filler (Hiragana)
         const hiragana = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん";
 
+        /**
+         * Adds a new Japanese word and its English translation to the vocab list.
+         */
         function addVocab() {
             const japaneseInput = document.getElementById('japanese');
             const englishInput = document.getElementById('english');
@@ -111,14 +141,13 @@
             const english = englishInput.value.trim();
 
             if (japanese.length < 2) {
-                alert('Japanese word must be at least 2 characters long.');
+                document.getElementById('messageBox').textContent = 'Japanese word must be at least 2 characters long.';
                 return;
             }
             if (japanese && english) {
-                // Check for duplicates
                 if (vocabWords.some(word => word.japanese === japanese)) {
-                     alert('This Japanese word has already been added.');
-                     return;
+                    document.getElementById('messageBox').textContent = 'This Japanese word has already been added.';
+                    return;
                 }
                 vocabWords.push({ japanese, english, found: false });
                 japaneseInput.value = '';
@@ -127,6 +156,9 @@
             }
         }
 
+        /**
+         * Renders the current list of vocabulary words in the input section.
+         */
         function updateVocabList() {
             const list = document.getElementById('vocabList');
             if (vocabWords.length > 0) {
@@ -145,24 +177,31 @@
             }
         }
 
+        /**
+         * Removes a word from the vocab list by index.
+         * @param {number} idx - The index of the word to delete.
+         */
         function deleteVocab(idx) {
             vocabWords.splice(idx, 1);
             updateVocabList();
         }
 
+        /**
+         * Initializes and generates the word search puzzle grid.
+         */
         function generatePuzzle() {
             if (vocabWords.length < 2) {
                 document.getElementById('messageBox').textContent = 'Please add at least 2 words to create a puzzle.';
                 return;
             }
-            
+
             // Set grid size based on the longest word + safety margin
             const longestWordLength = Math.max(...vocabWords.map(w => w.japanese.length), 0);
             gridSize = Math.max(10, longestWordLength + 4);
-            
+
             puzzleGrid = Array(gridSize).fill(null).map(() => Array(gridSize).fill(null));
             foundWords = 0;
-            
+
             placeWords(vocabWords.map(w => w.japanese));
             fillEmptyCells();
             renderPuzzle();
@@ -171,40 +210,52 @@
             document.getElementById('messageBox').textContent = 'Find all the words!';
         }
 
+        /**
+         * Attempts to place words into the grid using 8 directions.
+         * @param {string[]} words - Array of Japanese words to place.
+         */
         function placeWords(words) {
-            // Directions: 0: Right, 1: Down
-            const directions = [{dr: 0, dc: 1}, {dr: 1, dc: 0}]; 
+            // 8 possible directions: Right, Down-Right, Down, Down-Left, Left, Up-Left, Up, Up-Right
+            const directions = [
+                {dr: 0, dc: 1},   // Horizontal Right (→)
+                {dr: 1, dc: 1},   // Diagonal Down-Right (↘)
+                {dr: 1, dc: 0},   // Vertical Down (↓)
+                {dr: 1, dc: -1},  // Diagonal Down-Left (↙)
+                {dr: 0, dc: -1},  // Horizontal Left (←)
+                {dr: -1, dc: -1}, // Diagonal Up-Left (↖)
+                {dr: -1, dc: 0},  // Vertical Up (↑)
+                {dr: -1, dc: 1}   // Diagonal Up-Right (↗)
+            ];
 
-            words.sort((a, b) => b.length - a.length); // Place longest words first
+            words.sort((a, b) => b.length - a.length); // Place longest words first for better success rate
 
             for (const word of words) {
                 let placed = false;
                 let attempts = 0;
-                
+
                 // Try up to 50 random placements
-                while (!placed && attempts < 50) { 
+                while (!placed && attempts < 50) {
                     const dirIndex = Math.floor(Math.random() * directions.length);
                     const { dr, dc } = directions[dirIndex];
-                    
-                    const maxR = gridSize - (dr * word.length);
-                    const maxC = gridSize - (dc * word.length);
 
-                    const startR = Math.floor(Math.random() * maxR);
-                    const startC = Math.floor(Math.random() * maxC);
+                    // Randomly select a starting cell
+                    const startR = Math.floor(Math.random() * gridSize);
+                    const startC = Math.floor(Math.random() * gridSize);
 
                     let canPlace = true;
                     for (let i = 0; i < word.length; i++) {
                         const r = startR + dr * i;
                         const c = startC + dc * i;
-                        
-                        // Check if out of bounds (shouldn't happen with correct maxR/maxC logic, but as safety)
+
+                        // Check 1: If out of bounds
                         if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) {
                             canPlace = false;
                             break;
                         }
 
-                        // Check for collision: cell is empty OR contains the exact same character
-                        if (puzzleGrid[r][c] !== null && puzzleGrid[r][c].char !== word[i]) {
+                        // Check 2: If collision with a different character
+                        const cellData = puzzleGrid[r][c];
+                        if (cellData !== null && cellData.char !== word[i]) {
                             canPlace = false;
                             break;
                         }
@@ -214,8 +265,8 @@
                         for (let i = 0; i < word.length; i++) {
                             const r = startR + dr * i;
                             const c = startC + dc * i;
-                            // The word property is used for checking solutions later
-                            puzzleGrid[r][c] = { char: word[i], word: word }; 
+                            // Store the character and the actual word it belongs to for solution checking
+                            puzzleGrid[r][c] = { char: word[i], word: word };
                         }
                         placed = true;
                     }
@@ -224,6 +275,9 @@
             }
         }
 
+        /**
+         * Fills any empty cells in the grid with random Hiragana characters.
+         */
         function fillEmptyCells() {
             for (let r = 0; r < gridSize; r++) {
                 for (let c = 0; c < gridSize; c++) {
@@ -234,22 +288,21 @@
                 }
             }
         }
-        
+
         // --- Selection Logic ---
         let isDrawing = false;
         let startCell = null;
         let currentSelection = [];
 
+        /**
+         * Renders the puzzle grid HTML elements and attaches event listeners.
+         */
         function renderPuzzle() {
             const gridDiv = document.getElementById('puzzleGrid');
             gridDiv.innerHTML = '';
+            // Set grid template columns based on the calculated size
             gridDiv.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
-            gridDiv.style.display = 'grid';
-            gridDiv.style.gap = '1px';
-            gridDiv.style.width = 'fit-content';
-            gridDiv.style.border = '2px solid #6366f1';
-            gridDiv.style.borderRadius = '8px';
-            
+
             gridState = Array(gridSize).fill(null).map(() => Array(gridSize).fill(false)); // Reset selection state
 
             for (let r = 0; r < gridSize; r++) {
@@ -266,6 +319,7 @@
                     cell.addEventListener('mousedown', startSelection);
                     cell.addEventListener('mouseup', endSelection);
                     cell.addEventListener('mouseover', drawSelection);
+                    
                     cell.addEventListener('touchstart', (e) => {
                         e.preventDefault();
                         startSelection.call(cell, e.touches[0]);
@@ -285,6 +339,9 @@
             }
         }
 
+        /**
+         * Renders the list of English clues.
+         */
         function renderClues() {
             const list = document.getElementById('clueList');
             list.innerHTML = vocabWords.map(word => `
@@ -294,31 +351,32 @@
             `).join('');
         }
 
+        /**
+         * Initiates the cell selection process (on mousedown or touchstart).
+         */
         function startSelection(e) {
-            // Only start if not already solved
             if (this.classList.contains('solved')) return;
-            
+
             isDrawing = true;
             startCell = { r: parseInt(this.dataset.r), c: parseInt(this.dataset.c) };
-            
-            // Clear previous visual selection
+
             document.querySelectorAll('.grid-cell').forEach(c => c.classList.remove('selected'));
             currentSelection = [];
-            
-            // Highlight the starting cell
+
             this.classList.add('selected');
             currentSelection.push(this);
         }
 
+        /**
+         * Updates the visual selection as the user moves the mouse/finger (on mouseover or touchmove).
+         */
         function drawSelection(e) {
             if (!isDrawing) return;
-            // Only draw if not already solved
             if (this.classList.contains('solved')) return;
 
             const endCell = { r: parseInt(this.dataset.r), c: parseInt(this.dataset.c) };
             const cellsToSelect = getCellsInLine(startCell, endCell);
 
-            // Re-render selection visually
             document.querySelectorAll('.grid-cell').forEach(c => {
                 if (!c.classList.contains('solved')) {
                     c.classList.remove('selected');
@@ -335,37 +393,43 @@
             });
         }
 
+        /**
+         * Completes the selection process and checks if a word was found (on mouseup or touchend).
+         */
         function endSelection(e) {
             if (!isDrawing) return;
             isDrawing = false;
 
             if (currentSelection.length < 2) {
-                // If selection is too short, deselect
                 currentSelection.forEach(c => c.classList.remove('selected'));
                 return;
             }
-            
+
             checkSelection();
         }
-        
+
+        /**
+         * Calculates the cells between two points (start and end) only if they form a straight line
+         * (horizontal, vertical, or 45-degree diagonal). This is key for diagonal selection.
+         * @returns {Array<{r: number, c: number}>} Array of cell coordinates.
+         */
         function getCellsInLine(start, end) {
             const cells = [];
             const dr = end.r - start.r;
             const dc = end.c - start.c;
-            
-            // Determine if selection is horizontal (dr=0) or vertical (dc=0) or 45-degree diagonal (|dr|=|dc|)
+
             const isHorizontal = dr === 0;
             const isVertical = dc === 0;
             const isDiagonal = Math.abs(dr) === Math.abs(dc);
 
             if (!isHorizontal && !isVertical && !isDiagonal) {
-                return [start]; // Return only start if not a straight line
+                return [start]; // Return only start if not a straight line (8 directions)
             }
 
             const length = Math.max(Math.abs(dr), Math.abs(dc)) + 1;
             const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
             const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
-            
+
             for (let i = 0; i < length; i++) {
                 cells.push({
                     r: start.r + stepR * i,
@@ -375,51 +439,44 @@
             return cells;
         }
 
+        /**
+         * Checks the currently selected characters against the list of target words.
+         */
         function checkSelection() {
             const selectedChars = currentSelection.map(c => c.textContent).join('');
-            
-            // 1. Check if the word is in the list (forward or reversed)
+
+            // Check if the word is in the unfound list (forward or reversed)
             const targetWords = vocabWords.filter(w => !w.found).map(w => w.japanese);
-            
+
             let foundWord = targetWords.find(word => word === selectedChars);
             let foundWordReversed = targetWords.find(word => word === selectedChars.split('').reverse().join(''));
 
             if (foundWord || foundWordReversed) {
                 const matchedWord = foundWord || foundWordReversed;
-                
-                // 2. Check if the characters in the grid belong to that word at that position
-                let isCorrectPlacement = true;
+
+                // Perform a safety check on placement data
                 let gridWord = '';
-                
-                // Get the string formed by the actual word property in the selected cells
                 currentSelection.forEach(c => {
+                    // Check the actual word data stored in the grid cell
                     if (c.dataset.word === matchedWord) {
                         gridWord += c.textContent;
                     }
                 });
                 
-                if (gridWord !== matchedWord && gridWord !== matchedWord.split('').reverse().join('')) {
-                    // This is a safety check: it ensures that even if selectedChars matches a word, 
-                    // the sequence of characters in the grid (which have the 'word' property) 
-                    // corresponds to the actual placement.
-                    isCorrectPlacement = false;
-                }
+                // Check if the sequence of characters in the grid tagged with the matched word 
+                // equals the matched word (forward or backward)
+                const isCorrectPlacement = (gridWord === matchedWord || gridWord === matchedWord.split('').reverse().join(''));
 
                 if (isCorrectPlacement) {
-                    // Success! Mark cells as solved and update clues/state
+                    // Success!
                     currentSelection.forEach(c => {
                         c.classList.remove('selected');
                         c.classList.add('solved');
-                        // Prevent future selection attempts on solved words
-                        c.removeEventListener('mousedown', startSelection);
-                        c.removeEventListener('mouseup', endSelection);
-                        c.removeEventListener('mouseover', drawSelection);
-                        c.removeEventListener('touchstart', startSelection);
-                        c.removeEventListener('touchend', endSelection);
-                        c.removeEventListener('touchmove', drawSelection);
+                        // Remove listeners to disable further interaction on solved cells
+                        c.replaceWith(c.cloneNode(true));
                     });
-                    
-                    // Update state
+
+                    // Update state and clue list
                     const wordIndex = vocabWords.findIndex(w => w.japanese === matchedWord);
                     if (wordIndex !== -1) {
                         vocabWords[wordIndex].found = true;
@@ -433,7 +490,7 @@
                         document.getElementById('messageBox').textContent = 'Excellent! Keep going!';
                     }
                 } else {
-                    // Mismatch between selected chars and actual word placement (e.g. selected part of a word)
+                    // Mismatch (e.g., selected part of a word or wrong direction)
                     document.getElementById('messageBox').textContent = 'Not quite right. Try a different path.';
                     currentSelection.forEach(c => c.classList.remove('selected'));
                 }
@@ -443,12 +500,12 @@
                 document.getElementById('messageBox').textContent = 'That\'s not one of the words!';
                 currentSelection.forEach(c => c.classList.remove('selected'));
             }
-            
+
             currentSelection = [];
             startCell = null;
         }
 
-        // Initialize the vocab list display
+        // Initialize the vocab list display when the page loads
         document.addEventListener('DOMContentLoaded', updateVocabList);
     </script>
 </body>
